@@ -23,7 +23,7 @@ npm run build
 | `public/lib/` | three.js r128 (MIT) und Atkinson Hyperlegible |
 | `test/` | Physik-, Kabelweg- und Browsertests |
 
-Neue Versuche werden in `src/core/menue.js` in der Liste `VERSUCHE` eingetragen.
+Neue Versuche werden in `src/versuche.js` in der Liste `VERSUCHE` eingetragen.
 
 ## Tests
 
