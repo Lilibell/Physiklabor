@@ -55,7 +55,7 @@ async function lauf(br, url, niveau) {
 }
 (async () => {
   const srv = http.createServer((q, r) => { const f = path.join(wurzel, q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': typ[path.extname(f)] || 'text/plain' }); r.end(d); }); }).listen(0);
-  const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), url = 'http://localhost:' + srv.address().port;
+  const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), url = 'http://localhost:' + srv.address().port + '/kennlinie.html';
   const e = await Promise.allSettled([lauf(br, url, 2), lauf(br, url, 3)]);
   for (const x of e) if (x.status === 'rejected') ok(false, String(x.reason).slice(0, 500));
   await br.close(); srv.close();

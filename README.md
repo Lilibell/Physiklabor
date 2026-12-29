@@ -1,14 +1,20 @@
-# Physiklabor – Prototyp U-I-Kennlinie (Klasse 9)
+# Physiklabor
 
-Web-App ohne Accounts, ohne Server und ohne fremde Dienste. Zum Starten den Ordner auf einen Webserver legen, `index.html` öffnen.
+Virtuelle Physikversuche für die Gemeinschaftsschule. Web-App ohne Accounts, ohne Server und ohne fremde Dienste. Zum Starten den Ordner auf einen Webserver legen, `index.html` öffnen.
 
-| Datei | Inhalt |
-|---|---|
-| `physik.js` | Schaltungsberechnung und alle Prüfregeln, ohne Darstellung |
-| `kabelweg.js` | Kabelwege um die Geräte herum (3D und Schaltplan) |
-| `szene.js` | 3D-Tisch |
-| `texte.js` | Texte in Standard- und einfacher Sprache, Hilfen, Rückmeldungen, Fragen |
-| `app.js` | Ablauf der sechs Schritte, Schaltplan, Diagramm, Nachweis |
-| `lib/` | three.js r128 (MIT) und Atkinson Hyperlegible, lokal abgelegt |
+| Klasse | Versuch | Dateien |
+|---|---|---|
+| 7 | Stromkreise: Leiter und Isolatoren, Reihe, Parallel, UND, ODER, Wechselschaltung | `stromkreis.html`, `stromkreis.js` (Ablauf), `stromkreis-physik.js` (Berechnung, Prüfregeln), `stromkreis-texte.js` |
+| 9 | U-I-Kennlinie | `kennlinie.html`, `kennlinie.js` (Ablauf), `physik.js` (Berechnung, Prüfregeln), `kennlinie-texte.js` |
 
-Tests: `node --test test/*.test.js` und `node test/ablauf.js` und `node test/niveaus.js` (brauchen Playwright).
+Gemeinsam genutzt:
+
+- `szene.js`: 3D-Tisch mit Gerätetypen als Baukasten
+- `kabelweg.js`: Kabelwege um die Geräte herum, für 3D und Schaltplan
+- `style.css`, `lib/`: Gestaltung, three.js r128 (MIT), Schrift Atkinson Hyperlegible
+
+Alle Texte liegen als Paar vor: Standardsprache und einfache Sprache.
+
+## Tests
+
+`node --test test/*.test.js` prüft Physik, Prüfregeln und Kabelwege. `node test/ablauf.js`, `node test/niveaus.js` und `node test/stromkreis-ablauf.js` spielen die Versuche im Browser durch (brauchen Playwright).

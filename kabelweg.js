@@ -1,22 +1,20 @@
 // Kabelwege um die Geräte herum, für 3D-Tisch und Schaltplan. Keine Darstellung, läuft auch in Node (siehe test/).
 (function (root) {
 'use strict';
-const P = root.Physik || require('./physik.js');
 
 // ---------- 3D ----------
+// Anordnung für den Versuch Kennlinie
 const seite = b => [[-b, 0.42, 0], [b, 0.42, 0]], vorn = [[-0.5, 0.3, 0.95], [0.5, 0.3, 0.95]];
 // x, z: Ort auf dem Tisch; b: Buchsen relativ dazu; f: Standfläche [x0, x1, z0, z1]; vorn: Kabel gehen nach vorn weg, sonst zur Seite
 const ORT = {
-  netz:     { x: 0,    z: -3.2, b: [[-0.8, 0.42, 1.15], [0.8, 0.42, 1.15]], f: [-1.7, 1.7, -0.75, 1.35], vorn: true },
-  ampere:   { x: -4.1, z: -0.4, b: vorn, f: [-1.15, 1.15, -0.35, 1.2], vorn: true },
-  volt:     { x: 4.0,  z: 1.9,  b: vorn, f: [-1.15, 1.15, -0.35, 1.2], vorn: true },
-  halter:   { x: 0,    z: 1.9,  b: seite(1.25), f: [-1.65, 1.65, -0.55, 0.55] },
-  schalter: { x: 4.1,  z: -1.5, b: seite(0.8), f: [-1.3, 1.3, -0.55, 0.55] },
-  zusatz:   { x: 0,    z: -0.5, b: seite(1.0), f: [-1.3, 1.3, -0.55, 0.55] },
+  netz:     { typ: 'netz', x: 0,    z: -3.2, b: [[-0.8, 0.42, 1.15], [0.8, 0.42, 1.15]], f: [-1.7, 1.7, -0.75, 1.35], vorn: true },
+  ampere:   { typ: 'messgeraet', x: -4.1, z: -0.4, b: vorn, f: [-1.15, 1.15, -0.35, 1.2], vorn: true },
+  volt:     { typ: 'messgeraet', x: 4.0,  z: 1.9,  b: vorn, f: [-1.15, 1.15, -0.35, 1.2], vorn: true },
+  halter:   { typ: 'halter', x: 0,    z: 1.9,  b: seite(1.25), f: [-1.65, 1.65, -0.55, 0.55] },
+  schalter: { typ: 'schalter', x: 4.1,  z: -1.5, b: seite(0.8), f: [-1.3, 1.3, -0.55, 0.55] },
+  zusatz:   { typ: 'zusatz', x: 0,    z: -0.5, b: seite(1.0), f: [-1.3, 1.3, -0.55, 0.55] },
 };
 const RAND = 0.2, STECKER = 0.3, BODEN = 0.07;
-const buchse = id => { for (const t in ORT) { const i = P.TEILE[t].buchsen.indexOf(id); if (i >= 0) return { o: ORT[t], i, b: ORT[t].b[i] }; } };
-const flaechen = teile => teile.map(t => { const o = ORT[t]; return [o.x + o.f[0], o.x + o.f[1], o.z + o.f[2], o.z + o.f[3]]; });
 
 // Schneidet die Strecke p–q das Innere des Rechtecks?
 function schneidet([x1, y1], [x2, y2], [a, b, c, d]) {
@@ -64,12 +62,14 @@ function runde(w) { // Ecken abrunden und gleichmäßig abtasten
   return aus;
 }
 // Liefert je Kabel { punkte: [[x,y,z]…], stecker: [[x,y,z],[x,y,z]] }
-function wege3d(teile, kabel) {
+function rechne3d({ TEILE, ORT }, teile, kabel) {
+  const buchse = id => { for (const t in ORT) { const i = TEILE[t].buchsen.indexOf(id); if (i >= 0) return { o: ORT[t], b: ORT[t].b[i] }; } };
+  const flaechen = teile => teile.map(t => { const o = ORT[t]; return [o.x + o.f[0], o.x + o.f[1], o.z + o.f[2], o.z + o.f[3]]; });
   const rechtecke = flaechen(teile), belegt = {}, boden = [];
   const enden = kabel.map(paar => paar.map(id => {
-      const { o, i, b } = buchse(id), n = belegt[id] = (belegt[id] ?? -1) + 1, s = i ? 1 : -1;
+      const { o, b } = buchse(id), n = belegt[id] = (belegt[id] ?? -1) + 1, s = Math.sign(b[0]);
       const fuss = [o.x + b[0], b[1] + 0.15 + n * STECKER, o.z + b[2]];
-      const ab = o.vorn ? [fuss[0] + s * 0.28 * n, o.z + o.f[3] + 0.35] : [o.x + (i ? o.f[1] + 0.35 : o.f[0] - 0.35), fuss[2] + 0.28 * n];
+      const ab = o.vorn ? [fuss[0] + s * 0.28 * n, o.z + o.f[3] + 0.35] : [o.x + (s > 0 ? o.f[1] + 0.35 : o.f[0] - 0.35), fuss[2] + (b[2] < 0 ? -0.28 : 0.28) * n];
       return { id, fuss, ab };
     }));
   return enden.map(ende => {
@@ -99,10 +99,10 @@ const SYMBOL = { netz: [252, 348, 18, 78], ampere: [60, 120, 137, 233], volt: [2
 const XS = [12, 25, 40, 90, 135, 150, 165, 180, 195, 210, 230, 240, 250, 300, 350, 360, 370, 390, 405, 420, 435, 450, 465, 480, 520, 612];
 const YS = [8, 60, 90, 100, 110, 135, 175, 205, 220, 235, 265, 280, 295, 335, 380, 414];
 // Rechtwinklige Wege: kurz, wenige Ecken, nicht durch Symbole oder fremde Buchsen, möglichst nicht aufeinander
-function wege2d(teile, kabel) {
-  const senkrecht = id => /^(ampere|schalter)/.test(id), ecken = new Set();
+function rechne2d({ TEILE, P2, SYMBOL, XS, YS, senkrecht }, teile, kabel) {
+  const ecken = new Set();
   const belegt = new Map(), nx = XS.length, ny = YS.length, R = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-  const da = teile.flatMap(t => P.TEILE[t].buchsen);
+  const da = teile.flatMap(t => TEILE[t].buchsen);
   return kabel.map(([von, nach]) => {
     const sperre = [...teile.map(t => SYMBOL[t]), ...da.filter(b => b !== von && b !== nach).map(b => [P2[b][0] - 13, P2[b][0] + 13, P2[b][1] - 13, P2[b][1] + 13])];
     const nr = id => YS.indexOf(P2[id][1]) * nx + XS.indexOf(P2[id][0]), start = nr(von), ziel = nr(nach);
@@ -134,6 +134,8 @@ function wege2d(teile, kabel) {
   });
 }
 
-root.Kabelweg = { ORT, P2, SYMBOL, wege3d, wege2d, schneidet };
+// plan: { TEILE, ORT, P2, SYMBOL, XS, YS, senkrecht(buchse) }
+const mache = plan => ({ ...plan, wege3d: (t, k) => rechne3d(plan, t, k), wege2d: (t, k) => rechne2d(plan, t, k) });
+root.Kabelweg = { mache, schneidet, kennlinie: TEILE => mache({ TEILE, ORT, P2, SYMBOL, XS, YS, senkrecht: id => /^(ampere|schalter)/.test(id) }) };
 if (typeof module !== 'undefined') module.exports = root.Kabelweg;
 })(typeof window !== 'undefined' ? window : globalThis);

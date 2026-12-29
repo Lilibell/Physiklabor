@@ -161,6 +161,6 @@ function pruefeR(eingabe, U, ImA) {
   return 'falsch';
 }
 
-root.Physik = { TEILE, U_MAX, hash, bauteile, lampenstrom, loese, anzeige, pruefeAufbau, richtigAbgelesen, pruefeReihe, pruefeR };
+root.Physik = { gauss, TEILE, U_MAX, hash, bauteile, lampenstrom, loese, anzeige, pruefeAufbau, richtigAbgelesen, pruefeReihe, pruefeR };
 if (typeof module !== 'undefined') module.exports = root.Physik;
 })(typeof window !== 'undefined' ? window : globalThis);

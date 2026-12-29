@@ -1,10 +1,10 @@
 // 3D-Ansicht des Versuchstischs. Kennt keine Prüflogik, zeigt nur den übergebenen Zustand.
 (function () {
 'use strict';
-const { ORT, wege3d } = window.Kabelweg;
 const KABEL = [0xd7263d, 0x1746d1, 0x222222, 0xf2b705, 0x7a3fb0, 0x0b8a8f];
 
-window.baueSzene = function (canvas, { teile, beiBuchse }) {
+window.baueSzene = function (canvas, { teile, weg: plan, beiBuchse }) {
+  const { ORT, wege3d } = plan;
   const T = window.THREE;
   if (!T) return null;
   let renderer;
@@ -55,57 +55,86 @@ window.baueSzene = function (canvas, { teile, beiBuchse }) {
     k.strokeStyle = '#d7263d'; k.lineWidth = 5; k.beginPath(); k.moveTo(cx, cy); k.lineTo(cx + (r - 4) * Math.cos(a), cy + (r - 4) * Math.sin(a)); k.stroke();
   };
 
-  const gruppen = {}, buchsen = {}, treffer = [], skalen = {};
-  let lampe, widerstand, lampenLicht, gluehMat, drahtMat, knopf, warn, hebel;
-  for (const t in ORT) {
-    const { x, z, b } = ORT[t], g = gruppen[t] = new T.Group(); g.position.set(x, 0, z); szene.add(g);
-    if (t === 'netz') {
+  const birne = g => { // liefert Funktion zum Einstellen der Helligkeit 0…1
+    const kopf = new T.Group(); g.add(kopf);
+    const fass = new T.Mesh(new T.CylinderGeometry(0.24, 0.28, 0.4, 24), mat(0xb08d2e, { metalness: 0.7, roughness: 0.35 })); fass.position.y = 0.55; kopf.add(fass);
+    const glueh = new T.MeshStandardMaterial({ color: lin(0x9fc3e0), transparent: true, opacity: 0.45, roughness: 0.15, emissive: lin(0xffc020), emissiveIntensity: 0 });
+    const glas = new T.Mesh(new T.SphereGeometry(0.42, 28, 20), glueh); glas.position.y = 1.08; kopf.add(glas);
+    const draht = mat(0x555555, { emissive: 0xffa020, emissiveIntensity: 0 });
+    const dr = new T.Mesh(new T.TorusGeometry(0.15, 0.025, 8, 24, Math.PI), draht); dr.position.y = 1.02; kopf.add(dr);
+    const licht = new T.PointLight(0xffc860, 0, 7); licht.position.y = 1.3; kopf.add(licht);
+    return { kopf, hell(h) { glueh.emissiveIntensity = h; glueh.opacity = 0.45 + h * 0.5; draht.emissiveIntensity = Math.min(1, h * 6); licht.intensity = h * 0.8; } };
+  };
+  const widerstand = (g, l) => {
+    const zy = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, l, 24), mat(0xd8b27a)); zy.rotation.z = Math.PI / 2; zy.position.y = 0.72; g.add(zy);
+    [[-0.25, 0x7a4a20], [0, 0x222222], [0.25, 0x7a4a20]].forEach(([dx, c]) => {
+      const r = new T.Mesh(new T.CylinderGeometry(0.207, 0.207, 0.09, 24), mat(c)); r.rotation.z = Math.PI / 2; r.position.set(dx, 0.72, 0); g.add(r);
+    });
+    for (const s of [-1, 1]) box(g, 0.05, 0.36, 0.05, s * l / 2, 0.55, 0, mat(0x999999));
+  };
+  const messing = () => mat(0xb08d2e, { metalness: 0.6 });
+  // Jeder Gerätetyp baut sich in g auf und liefert eine Funktion (Zustand s, Anzeige a), die ihn aktualisiert.
+  const BAU = {
+    netz(g, t) {
       box(g, 3.4, 1.7, 1.5, 0, 0.85, 0, mat(0x1746d1)); box(g, 3.1, 1.35, 0.06, 0, 0.9, 0.76, mat(0xf4f6fb)); box(g, 3.0, 0.4, 0.7, 0, 0.2, 1.0, mat(0x14204a));
-      knopf = new T.Group(); knopf.position.set(0.75, 1.05, 0.85); g.add(knopf);
+      const knopf = new T.Group(); knopf.position.set(0.75, 1.05, 0.85); g.add(knopf);
       const kn = new T.Mesh(new T.CylinderGeometry(0.34, 0.38, 0.24, 28), mat(0x222222)); kn.rotation.x = Math.PI / 2; knopf.add(kn);
       box(knopf, 0.06, 0.3, 0.05, 0, 0.17, 0.13, mat(0xffffff));
-      warn = mat(0x33aa55, { emissive: 0x33aa55, emissiveIntensity: 0.6 });
+      const warn = mat(0x33aa55, { emissive: 0x33aa55, emissiveIntensity: 0.6 });
       const wl = new T.Mesh(new T.SphereGeometry(0.1, 16, 12), warn); wl.position.set(-1.1, 1.15, 0.8); g.add(wl);
-      schild(g, 'Netzgerät', 0, 2.1, 0);
-    } else if (t === 'ampere' || t === 'volt') {
-      const f = t === 'ampere' ? 0x1746d1 : 0xd7263d;
-      box(g, 2.3, 1.9, 0.7, 0, 0.95, 0, mat(f)); box(g, 2.3, 0.3, 0.9, 0, 0.15, 0.75, mat(0x222222));
-      const s = skalen[t] = tafel(384, 256, zeichneSkala);
-      const p = new T.Mesh(new T.PlaneGeometry(2.0, 1.33), new T.MeshBasicMaterial({ map: s.t })); p.position.set(0, 1.08, 0.36); g.add(p);
+      schild(g, teile[t].name, 0, 2.1, 0);
+      return (s, a) => { knopf.rotation.z = 2.3 - 4.6 * s.regler / 100; const w = a.sicherung ? 0xff2020 : 0x33aa55; warn.color.setHex(w); warn.emissive.setHex(w); };
+    },
+    messgeraet(g, t) {
+      box(g, 2.3, 1.9, 0.7, 0, 0.95, 0, mat(t === 'ampere' ? 0x1746d1 : 0xd7263d)); box(g, 2.3, 0.3, 0.9, 0, 0.15, 0.75, mat(0x222222));
+      const sk = tafel(384, 256, zeichneSkala);
+      const p = new T.Mesh(new T.PlaneGeometry(2.0, 1.33), new T.MeshBasicMaterial({ map: sk.t })); p.position.set(0, 1.08, 0.36); g.add(p);
       schild(g, teile[t].name, 0, 2.25, 0);
-    } else {
-      const br = t === 'halter' ? 3.3 : 2.6;
-      box(g, br, 0.38, 1.1, 0, 0.19, 0, mat(0xf4f6fb));
-      if (t === 'schalter') {
-        hebel = new T.Group(); hebel.position.set(-0.4, 0.45, 0); g.add(hebel); box(hebel, 0.95, 0.09, 0.2, 0.42, 0, 0, mat(0xb08d2e, { metalness: 0.6 }));
-        schild(g, 'Schalter', 0, 1.35, 0);
-      } else {
-        const wid = (gr, l) => {
-          const zy = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, l, 24), mat(0xd8b27a)); zy.rotation.z = Math.PI / 2; zy.position.y = 0.72; gr.add(zy);
-          [[-0.25, 0x7a4a20], [0, 0x222222], [0.25, 0x7a4a20]].forEach(([dx, c]) => {
-            const r = new T.Mesh(new T.CylinderGeometry(0.207, 0.207, 0.09, 24), mat(c)); r.rotation.z = Math.PI / 2; r.position.set(dx, 0.72, 0); gr.add(r);
-          });
-          for (const s of [-1, 1]) box(gr, 0.05, 0.36, 0.05, s * l / 2, 0.55, 0, mat(0x999999));
-        };
-        if (t === 'zusatz') { wid(g, 1.0); schild(g, 'Zusatzwiderstand', 0, 1.4, 0); } else {
-          widerstand = new T.Group(); g.add(widerstand); wid(widerstand, 1.1);
-          lampe = new T.Group(); g.add(lampe);
-          const fass = new T.Mesh(new T.CylinderGeometry(0.24, 0.28, 0.4, 24), mat(0xb08d2e, { metalness: 0.7, roughness: 0.35 })); fass.position.y = 0.55; lampe.add(fass);
-          gluehMat = new T.MeshStandardMaterial({ color: lin(0x9fc3e0), transparent: true, opacity: 0.45, roughness: 0.15, emissive: lin(0xffc020), emissiveIntensity: 0 });
-          const glas = new T.Mesh(new T.SphereGeometry(0.42, 28, 20), gluehMat); glas.position.y = 1.08; lampe.add(glas);
-          drahtMat = mat(0x555555, { emissive: 0xffa020, emissiveIntensity: 0 });
-          const dr = new T.Mesh(new T.TorusGeometry(0.15, 0.025, 8, 24, Math.PI), drahtMat); dr.position.y = 1.02; lampe.add(dr);
-          lampenLicht = new T.PointLight(0xffc860, 0, 7); lampenLicht.position.y = 1.3; lampe.add(lampenLicht);
-        }
-      }
-    }
+      return (s, a) => t === 'ampere' ? sk.neu(150, a.I, 'mA') : sk.neu(15, a.U, 'V');
+    },
+    halter(g) {
+      box(g, 3.3, 0.38, 1.1, 0, 0.19, 0, mat(0xf4f6fb));
+      const r = new T.Group(), l = new T.Group(); g.add(r); g.add(l); widerstand(r, 1.1); const b = birne(l);
+      return (s, a) => { r.visible = s.prueffling === 'R'; l.visible = s.prueffling === 'L'; b.hell(l.visible ? Math.min(1, a.P / 1.2) : 0); };
+    },
+    schalter(g, t) {
+      box(g, 2.6, 0.38, 1.1, 0, 0.19, 0, mat(0xf4f6fb));
+      const h = new T.Group(); h.position.set(-0.4, 0.45, 0); g.add(h); box(h, 0.95, 0.09, 0.2, 0.42, 0, 0, messing());
+      schild(g, teile[t].name, 0, 1.35, 0);
+      return s => { h.rotation.z = (s.schalter ? s.schalter[t] : s.schalterZu) ? 0 : 0.6; };
+    },
+    wechsel(g, t) {
+      box(g, 2.6, 0.38, 1.5, 0, 0.19, 0, mat(0xf4f6fb));
+      const h = new T.Group(); h.position.set(-0.45, 0.45, 0); g.add(h); box(h, 1.0, 0.09, 0.18, 0.5, 0, 0, messing());
+      schild(g, teile[t].name, 0, 1.35, 0);
+      return s => { h.rotation.y = s.schalter[t] ? -0.34 : 0.34; };
+    },
+    zusatz(g, t) { box(g, 2.6, 0.38, 1.1, 0, 0.19, 0, mat(0xf4f6fb)); widerstand(g, 1.0); schild(g, teile[t].name, 0, 1.4, 0); },
+    batterie(g, t) {
+      box(g, 2.2, 1.6, 0.8, 0, 0.8, -0.1, mat(0xd7263d)); box(g, 2.22, 0.5, 0.82, 0, 1.0, -0.1, mat(0xf4f6fb)); box(g, 2.2, 0.38, 0.9, 0, 0.19, 0.75, mat(0x222222));
+      schild(g, '4,5 V', 0, 1.0, 0.62, 0.4, '#14204a', '#f4f6fb'); schild(g, teile[t].name, 0, 2.0, 0);
+    },
+    lampe(g, t) {
+      box(g, 2.6, 0.38, 1.1, 0, 0.19, 0, mat(0xf4f6fb)); const b = birne(g); schild(g, teile[t].name, 0, 1.85, 0);
+      return (s, a) => { const raus = !!s.entfernt[t]; b.hell(raus ? 0 : a.hell[t] || 0); b.kopf.position.set(0, raus ? 0.05 : 0, raus ? 1.15 : 0); b.kopf.rotation.x = raus ? 1.35 : 0; };
+    },
+    probe(g, t) {
+      box(g, 2.6, 0.38, 1.1, 0, 0.19, 0, mat(0xf4f6fb)); for (const s of [-1, 1]) box(g, 0.14, 0.34, 0.5, s * 0.5, 0.55, 0, messing());
+      const m = mat(0xffffff), st = box(g, 1.3, 0.16, 0.26, 0, 0.8, 0, m); schild(g, teile[t].name, 0, 1.4, 0);
+      return (s, a) => { st.visible = a.materialfarbe !== null; if (st.visible) m.color.copy(lin(a.materialfarbe)); };
+    },
+  };
+  const gruppen = {}, buchsen = {}, treffer = [], neuern = [];
+  for (const t in ORT) {
+    const { x, z, b, typ } = ORT[t], g = gruppen[t] = new T.Group(); g.position.set(x, 0, z); szene.add(g);
+    const f = BAU[typ](g, t); if (f) neuern.push([t, f]);
     b.forEach((p, i) => {
       const id = teile[t].buchsen[i], rot = i === 0;
       const m = mat(rot ? 0xd7263d : 0x1d3f9e, { emissive: 0x000000 });
       const z = new T.Mesh(new T.CylinderGeometry(0.17, 0.2, 0.24, 20), m); z.position.set(p[0], p[1] + 0.05, p[2]); g.add(z);
       const loch = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 0.02, 16), mat(0x111111)); loch.position.set(p[0], p[1] + 0.175, p[2]); g.add(loch);
       const h = new T.Mesh(new T.SphereGeometry(0.42, 10, 8), new T.MeshBasicMaterial({ visible: false })); h.position.copy(z.position); h.userData.id = id; g.add(h); treffer.push(h);
-      if (['netz', 'ampere', 'volt'].includes(t)) schild(g, rot ? '+' : '–', p[0], p[1] - 0.17, p[2] + (t === 'netz' ? 0.35 : 0.5), 0.26, '#fff', rot ? '#a5142a' : '#1d3f9e');
+      if (ORT[t].vorn) schild(g, rot ? '+' : '–', p[0], p[1] - 0.17, p[2] + (typ === 'netz' ? 0.35 : 0.5), 0.26, '#fff', rot ? '#a5142a' : '#1d3f9e');
       buchsen[id] = { m, pos: new T.Vector3(x + p[0], p[1] + 0.15, ORT[t].z + p[2]) };
     });
   }
@@ -159,13 +188,7 @@ window.baueSzene = function (canvas, { teile, beiBuchse }) {
     punkt(id) { const v = buchsen[id].pos.clone().project(kamera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
     zeige(s, a, wahl) {
       for (const t in gruppen) gruppen[t].visible = s.teile.includes(t);
-      widerstand.visible = s.prueffling === 'R'; lampe.visible = s.prueffling === 'L';
-      const hell = s.prueffling === 'L' ? Math.min(1, a.P / 1.2) : 0;
-      gluehMat.emissiveIntensity = hell; gluehMat.opacity = 0.45 + hell * 0.5; drahtMat.emissiveIntensity = Math.min(1, hell * 6); lampenLicht.intensity = hell * 0.8;
-      skalen.ampere.neu(150, a.I, 'mA'); skalen.volt.neu(15, a.U, 'V');
-      knopf.rotation.z = 2.3 - 4.6 * s.regler / 100;
-      const w = a.sicherung ? 0xff2020 : 0x33aa55; warn.color.setHex(w); warn.emissive.setHex(w);
-      hebel.rotation.z = s.schalterZu ? 0 : 0.6;
+      for (const [t, f] of neuern) if (gruppen[t].visible) f(s, a);
       for (const id in buchsen) buchsen[id].m.emissive.setHex(id === wahl ? 0xffc400 : 0);
       const neu = JSON.stringify([s.teile, s.kabel]);
       if (neu !== kabelStand) {

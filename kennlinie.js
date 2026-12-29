@@ -54,10 +54,10 @@ const sichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(S));
 const t = a => a[S.einfach ? 1 : 0];
 
 // ---------- Schaltplan ----------
-const P2 = window.Kabelweg.P2, wegspeicher = {};
+const WEG = window.Kabelweg.kennlinie(P.TEILE), P2 = WEG.P2, wegspeicher = {};
 function wege(z) { // nur neu rechnen, wenn sich Geräte oder Kabel ändern
   const k = JSON.stringify([z.teile, z.kabel]), art = z === S ? 'eigen' : 'vorlage';
-  if (wegspeicher[art]?.k !== k) wegspeicher[art] = { k, w: window.Kabelweg.wege2d(z.teile, z.kabel).map(w => 'M' + w.map(p => p.join(' ')).join('L')) };
+  if (wegspeicher[art]?.k !== k) wegspeicher[art] = { k, w: WEG.wege2d(z.teile, z.kabel).map(w => 'M' + w.map(p => p.join(' ')).join('L')) };
   return wegspeicher[art].w;
 }
 function plan(z, bedienbar) {
@@ -385,7 +385,7 @@ $('vorlesen').onclick = () => {
   const u = new SpeechSynthesisUtterance([$('panel').querySelector('h2').textContent, t(X['s' + S.schritt]), ...[...$('panel').querySelectorAll('.meldung,legend')].map(e => e.textContent)].join('. '));
   u.lang = 'de-DE'; u.rate = 0.9; speechSynthesis.speak(u);
 };
-szene = window.baueSzene($('c3d'), { teile: P.TEILE, beiBuchse: buchse });
+szene = window.baueSzene($('c3d'), { teile: P.TEILE, weg: WEG, beiBuchse: buchse });
 window.labor = { get S() { return S; }, get szene() { return szene; } }; // für Tests
 const start = d => { S = lies(d) || S; zeige(); if (S.schritt === 6 && szene) { foto = szene.bild(); zeige(); } };
 window.claude?.hot?.snapshot?.(() => S);

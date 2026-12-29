@@ -62,3 +62,11 @@ footer{background:var(--flaeche);color:var(--leise)}footer p{padding-block:16px;
 .wort{display:grid;grid-template-columns:90px minmax(0,1fr);gap:12px;align-items:start}.wort svg{width:100%;background:#fff;border:2px solid var(--linie);border-radius:8px}
 input[type=file]{width:100%;min-height:44px;padding:6px 0;margin-bottom:12px}
 @media(max-width:860px){main[data-schritt="3"] #kasten{display:none}main[data-schritt="3"] #c3d{height:250px}main{grid-template-columns:minmax(0,1fr);gap:16px}#bild{position:static}#c3d{height:min(46vh,380px)}}
+.frage{display:grid;grid-template-columns:minmax(0,1fr)}.frage .zeichen{width:150px;background:#fff;border:2px solid var(--linie);border-radius:8px;margin:4px 0 8px}
+.auswahl{display:flex;flex-wrap:wrap;gap:4px 10px}
+.stoff{border-bottom:1px solid var(--linie);padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px}.stoff b,.stoff .meldung{grid-column:1/-1;margin:0}.stoff label{font-size:15px}.stoff select{width:100%}.stoff button{grid-column:1/-1}
+.stoff.aktiv b::after{content:" – liegt im Halter";color:var(--link)}
+.reiter{margin-bottom:14px}
+.wahrheit select{padding:4px 8px}
+.lampenbild{grid-column:1/-1;width:150px;background:#fff;border:2px solid var(--linie);border-radius:8px}
+.kopf a{color:#fff}
