@@ -3,7 +3,7 @@
 'use strict';
 const KABEL = [0xd7263d, 0x1746d1, 0x222222, 0xf2b705, 0x7a3fb0, 0x0b8a8f];
 
-window.baueSzene = function (canvas, { teile, weg: plan, beiBuchse }) {
+window.baueSzene = function (canvas, { teile, weg: plan, beiBuchse, stoffe = [], stoffnamen = {} }) {
   const { ORT, wege3d } = plan;
   const T = window.THREE;
   if (!T) return null;
@@ -119,11 +119,51 @@ window.baueSzene = function (canvas, { teile, weg: plan, beiBuchse }) {
       return (s, a) => { const raus = !!s.entfernt[t]; b.hell(raus ? 0 : a.hell[t] || 0); b.kopf.position.set(0, raus ? 0.05 : 0, raus ? 1.15 : 0); b.kopf.rotation.x = raus ? 1.35 : 0; };
     },
     probe(g, t) {
-      box(g, 2.6, 0.38, 1.1, 0, 0.19, 0, mat(0xf4f6fb)); for (const s of [-1, 1]) box(g, 0.14, 0.34, 0.5, s * 0.5, 0.55, 0, messing());
-      const m = mat(0xffffff), st = box(g, 1.3, 0.16, 0.26, 0, 0.8, 0, m); schild(g, teile[t].name, 0, 1.4, 0);
-      return (s, a) => { st.visible = a.materialfarbe !== null; if (st.visible) m.color.copy(lin(a.materialfarbe)); };
+      box(g, 3.8, 0.38, 1.1, 0, 0.19, 0, mat(0xf4f6fb)); for (const s of [-1, 1]) box(g, 0.12, 0.42, 0.36, s * 0.78, 0.55, 0, messing());
+      const m = stoffe.map(k => { const x = stoffModell(k); x.g.position.y = 0.88; g.add(x.g); return [k, x]; }); schild(g, teile[t].name, 0, 2.0, 0);
+      return (s, a) => { for (const [k, x] of m) { x.g.visible = a.stoff === k; if (x.g.visible) x.neu?.(a); } };
     },
   };
+  // Proben als erkennbare Gegenstände, Länge 2 entlang x
+  const rohr = (g, r1, r2, l, x, m, n = 24) => { const o = new T.Mesh(new T.CylinderGeometry(r1, r2, l, n), m); o.rotation.z = -Math.PI / 2; o.position.x = x; g.add(o); return o; };
+  const GEGENSTAND = {
+    schluessel(g) { const m = mat(0xd0a63a, { metalness: 0.35, roughness: 0.35 }), r = new T.Mesh(new T.TorusGeometry(0.17, 0.05, 10, 28), m); r.position.x = -0.32; g.add(r); rohr(g, 0.045, 0.045, 0.62, 0.14, m); box(g, 0.07, 0.18, 0.05, 0.3, -0.1, 0, m); box(g, 0.07, 0.14, 0.05, 0.42, -0.08, 0, m); },
+    muenze(g) { const o = new T.Mesh(new T.CylinderGeometry(0.27, 0.27, 0.06, 36), mat(0xd9b04a, { metalness: 0.35, roughness: 0.35 })); o.rotation.x = Math.PI / 2; g.add(o); const i = new T.Mesh(new T.CylinderGeometry(0.19, 0.19, 0.07, 36), mat(0xc9ced6, { metalness: 0.35 })); i.rotation.x = Math.PI / 2; g.add(i); },
+    radiergummi(g) { box(g, 0.42, 0.24, 0.26, -0.18, 0, 0, mat(0xe2566a)); box(g, 0.32, 0.24, 0.26, 0.19, 0, 0, mat(0x3f6fd1)); },
+    korken(g) { rohr(g, 0.17, 0.2, 0.55, 0, mat(0xc79a68, { roughness: 1 })); for (let i = 0; i < 9; i++) box(g, 0.05, 0.03, 0.03, -0.22 + i * 0.055, 0.13 + i % 3 * 0.02, 0.13 - i % 4 * 0.05, mat(0x8a6238)); },
+  };
+  const STOFFBAU = {
+    kupfer(g) {
+      const p = [[-1, 0, 0], [-0.6, 0, 0]]; for (let i = 0; i <= 60; i++) { const w = i / 60 * 10 * Math.PI; p.push([-0.5 + i / 60, 0.2 * Math.sin(w), 0.2 * Math.cos(w)]); } p.push([0.6, 0, 0], [1, 0, 0]);
+      g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(p.map(q => new T.Vector3(...q))), 260, 0.045, 8), mat(0xc8682e, { metalness: 0.3, roughness: 0.35 })));
+    },
+    eisen(g) { const m = mat(0x8d959e, { metalness: 0.35, roughness: 0.4 }); rohr(g, 0.075, 0.075, 1.6, -0.12, m); rohr(g, 0.21, 0.21, 0.07, -0.95, m); rohr(g, 0, 0.075, 0.36, 0.86, m); },
+    alu(g) {
+      const f = new T.PlaneGeometry(2, 0.75, 18, 7), v = f.attributes.position;
+      for (let i = 0; i < v.count; i++) v.setZ(i, 0.075 * Math.sin(i * 12.9898) + 0.05 * Math.sin(i * 4.1));
+      f.computeVertexNormals(); const o = new T.Mesh(f, mat(0xdfe5ec, { metalness: 0.4, roughness: 0.3, flatShading: true, side: T.DoubleSide })); o.rotation.x = -1.0; g.add(o);
+    },
+    holz(g) {
+      const { t, neu } = tafel(256, 128, (k, w, h) => { k.fillStyle = '#c08a4e'; k.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { k.strokeStyle = i % 3 ? '#a8733b' : '#8a5a2b'; k.lineWidth = 1 + i % 3; k.beginPath(); const x = i * 10; k.moveTo(x, 0); k.bezierCurveTo(x + 8, h / 3, x - 8, h * 2 / 3, x + 3, h); k.stroke(); } });
+      neu(); rohr(g, 0.15, 0.15, 2, 0, new T.MeshStandardMaterial({ map: t, roughness: 0.9 })); for (const x of [-1, 1]) for (const r of [0.15, 0.09]) rohr(g, r, r, 0.012, x * (1.001 + (0.15 - r) / 10), mat(r > 0.1 ? 0xe0b67c : 0xb07b42));
+    },
+    kunststoff(g) {
+      const { t, neu } = tafel(1024, 256, (k, w, h) => { k.fillStyle = '#ffd84d'; k.fillRect(0, 0, w, h); k.fillStyle = k.strokeStyle = '#1a1a1a'; k.font = 'bold 64px Arial'; k.textAlign = 'center'; for (let i = 0; i <= 50; i++) { const x = 32 + i * 19.2, l = i % 5 ? 45 : 85; k.lineWidth = i % 5 ? 3 : 6; k.beginPath(); k.moveTo(x, 0); k.lineTo(x, l); k.stroke(); if (i % 10 === 0) k.fillText(i / 5, Math.max(30, Math.min(w - 30, x)), 160); } });
+      neu(); const seite = mat(0xe0b52e), o = new T.Mesh(new T.BoxGeometry(2, 0.05, 0.55), [seite, seite, new T.MeshStandardMaterial({ map: t, roughness: 0.4 }), seite, seite, seite]); o.rotation.x = 0.45; g.add(o);
+    },
+    glas(g) { rohr(g, 0.14, 0.14, 2, 0, new T.MeshStandardMaterial({ color: lin(0x8fd3e8), transparent: true, opacity: 0.45, roughness: 0.05 })); rohr(g, 0.02, 0.02, 1.9, 0, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })).position.set(0, 0.09, 0.06); for (const x of [-1, 1]) rohr(g, 0.14, 0.14, 0.02, x, mat(0x5fb5cf)); },
+    graphit(g) { rohr(g, 0.17, 0.17, 1.0, 0, mat(0xf2b705), 6); for (const x of [-1, 1]) { const k = rohr(g, 0.06, 0.17, 0.26, x * 0.63, mat(0xe0b67c), 6); if (x < 0) k.rotation.z = Math.PI / 2; } rohr(g, 0.06, 0.06, 2, 0, mat(0x2e3136, { roughness: 0.35 })); },
+    kiste(g, k) {
+      const { t, neu } = tafel(256, 160, (c, w, h) => { c.fillStyle = '#b98b57'; c.fillRect(0, 0, w, h); c.fillStyle = '#3a2611'; c.font = 'bold 120px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(k.slice(-1) + '?', w / 2, h / 2 + 6); });
+      neu(); const p = mat(0xb98b57), vorn = new T.MeshStandardMaterial({ map: t, roughness: 0.8 });
+      const wand = new T.Mesh(new T.BoxGeometry(1.1, 0.56, 0.6), [p, p, mat(0x5b3f1f), p, vorn, p]); wand.position.y = 0.14; g.add(wand);
+      const deckel = new T.Group(); g.add(deckel); box(deckel, 1.16, 0.08, 0.66, 0, 0, 0, mat(0xa37745));
+      for (const x of [-1, 1]) rohr(g, 0.06, 0.06, 0.5, x * 0.78, mat(0xc9ced6, { metalness: 0.35 }));
+      const dinge = Object.keys(GEGENSTAND).map(n => { const d = new T.Group(); GEGENSTAND[n](d); d.position.y = 0.66; d.rotation.x = -0.25; g.add(d); return [n, d]; });
+      return a => { const offen = !!a.offen?.[k]; deckel.position.set(0, offen ? 0.3 : 0.45, offen ? -0.42 : 0); deckel.rotation.x = offen ? -1.75 : 0; for (const [n, d] of dinge) d.visible = offen && a.inhalt[k] === n; };
+    },
+  };
+  function stoffModell(k) { const g = new T.Group(); return { g, neu: (STOFFBAU[k] || STOFFBAU.kiste)(g, k) }; }
   const gruppen = {}, buchsen = {}, treffer = [], neuern = [];
   for (const t in ORT) {
     const { x, z, b, typ } = ORT[t], g = gruppen[t] = new T.Group(); g.position.set(x, 0, z); szene.add(g);
@@ -138,6 +178,14 @@ window.baueSzene = function (canvas, { teile, weg: plan, beiBuchse }) {
       buchsen[id] = { m, pos: new T.Vector3(x + p[0], p[1] + 0.15, ORT[t].z + p[2]) };
     });
   }
+  // Vorrat: alle Proben liegen rechts auf dem Tisch und lassen sich antippen
+  const vorrat = new T.Group(); szene.add(vorrat); const vorratStuecke = {};
+  if (stoffe.length) box(vorrat, 5.7, 0.05, 5.5, 3.75, 0.02, 1.3, mat(0x7d93c9));
+  stoffe.forEach((k, i) => {
+    const m = stoffModell(k), g = new T.Group(); g.position.set(1.95 + i % 3 * 1.8, 0.24, -0.55 + Math.floor(i / 3) * 1.75); vorrat.add(g);
+    m.g.scale.setScalar(0.76); g.add(m.g); schild(g, stoffnamen[k], 0, k.startsWith('kiste') ? 1.05 : 0.62, 0, 0.27);
+    const h = new T.Mesh(new T.SphereGeometry(0.72, 10, 8), new T.MeshBasicMaterial({ visible: false })); h.userData.id = 'stoff:' + k; g.add(h); treffer.push(h); vorratStuecke[k] = { g, m, pos: g.position };
+  });
   const kabelGruppe = new T.Group(); szene.add(kabelGruppe);
 
   let th = -0.25, ph = 0.95, rad = 14.5, geplant = false, breite = 0, hoehe = 0;
@@ -155,7 +203,7 @@ window.baueSzene = function (canvas, { teile, weg: plan, beiBuchse }) {
     breite = w; hoehe = h; renderer.setSize(w, h, false); kamera.aspect = w / h; kamera.updateProjectionMatrix(); plane();
   });
   groesse.observe(canvas);
-  const zoom = f => { rad = Math.max(6, Math.min(24, rad * f)); plane(); };
+  const zoom = f => { rad = Math.max(4, Math.min(24, rad * f)); plane(); };
   const drehe = (a, b) => { th += a; ph = Math.max(0.08, Math.min(1.45, ph + b)); plane(); };
 
   const finger = new Map(); let weg = 0, abstand = 0;
@@ -173,7 +221,7 @@ window.baueSzene = function (canvas, { teile, weg: plan, beiBuchse }) {
     finger.delete(e.pointerId); if (weg > 6) return;
     const r = canvas.getBoundingClientRect();
     strahl.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), kamera);
-    const t = strahl.intersectObjects(treffer.filter(h => h.parent.visible))[0];
+    const t = strahl.intersectObjects(treffer.filter(h => h.parent.visible && (h.parent.parent !== vorrat || vorrat.visible)))[0];
     if (t) beiBuchse(t.object.userData.id);
   });
   canvas.addEventListener('pointercancel', e => finger.delete(e.pointerId));
@@ -182,12 +230,19 @@ window.baueSzene = function (canvas, { teile, weg: plan, beiBuchse }) {
   let kabelStand = '';
   return {
     zoom, drehe,
-    blick(art) { [th, ph, rad] = { schraeg: [-0.25, 0.95, 14.5], oben: [0, 0.08, 14.5], vorn: [0, 1.32, 13] }[art]; plane(); },
+    blick(art) {
+      [th, ph, rad] = { schraeg: [-0.25, 0.95, 14.5], oben: [0, 0.08, 14.5], vorn: [0, 1.32, 13], probe: [-0.1, 0.95, 5] }[art];
+      if (art === 'probe') ziel.set(ORT.probe.x, 0.8, ORT.probe.z);
+      else if (vorrat.visible) { ziel.set(0.55, 0.3, 0.2); rad *= 1.13; } else ziel.set(0, 0.3, 0); // Platz für den Vorrat rechts
+      plane();
+    },
     bild() { male(); try { return canvas.toDataURL('image/jpeg', 0.8); } catch { return ''; } },
     // Für Tests: Bildschirmposition einer Buchse
-    punkt(id) { const v = buchsen[id].pos.clone().project(kamera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
+    punkt(id) { const v = (buchsen[id] || vorratStuecke[id.slice(6)]).pos.clone().project(kamera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
     zeige(s, a, wahl) {
       for (const t in gruppen) gruppen[t].visible = s.teile.includes(t);
+      vorrat.visible = stoffe.length > 0 && s.teile.includes('probe');
+      if (vorrat.visible) for (const k in vorratStuecke) { const v = vorratStuecke[k]; v.g.visible = a.vorrat.includes(k) && a.stoff !== k; if (v.g.visible) v.m.neu?.(a); }
       for (const [t, f] of neuern) if (gruppen[t].visible) f(s, a);
       for (const id in buchsen) buchsen[id].m.emissive.setHex(id === wahl ? 0xffc400 : 0);
       const neu = JSON.stringify([s.teile, s.kabel]);

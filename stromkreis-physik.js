@@ -15,12 +15,17 @@ const TEILE = {
 };
 // r: Widerstand der Probe in Ohm, null = Isolator; ab: ab welchem Niveau
 const STOFFE = {
-  kupfer:   { r: 0.05, farbe: 0xc06a35, ab: 1 }, eisen: { r: 0.1, farbe: 0x7d848c, ab: 1 }, alu: { r: 0.05, farbe: 0xd5dbe2, ab: 1 },
-  holz:     { r: null, farbe: 0xb98a55, ab: 1 }, kunststoff: { r: null, farbe: 0x35a07a, ab: 1 }, glas: { r: null, farbe: 0xbfe3ea, ab: 2 }, graphit: { r: 9, farbe: 0x33363c, ab: 2 },
-  geheimA:  { farbe: 0x6b3fa0, ab: 1 }, geheimB: { farbe: 0xe08a1e, ab: 1 },
+  kupfer:   { r: 0.05, ab: 1 }, eisen: { r: 0.1, ab: 1 }, alu: { r: 0.05, ab: 1 },
+  holz:     { r: null, ab: 1 }, kunststoff: { r: null, ab: 1 }, glas: { r: null, ab: 2 }, graphit: { r: 9, ab: 2 },
+  kisteA:   { kiste: true, ab: 1 }, kisteB: { kiste: true, ab: 1 },
 };
-// Die Geheimproben hängen vom Startcode ab.
-const widerstand = (stoff, code) => stoff.startsWith('geheim') ? (P.hash(code + stoff) < 0.5 ? 0.1 : null) : STOFFE[stoff].r;
+// Was in den verschlossenen Kisten steckt, hängt vom Startcode ab.
+const INHALT = { schluessel: 0.1, muenze: 0.1, radiergummi: null, korken: null };
+function inhalt(kiste, code) { // in Kiste B steckt immer etwas anderes als in Kiste A
+  const da = Object.keys(INHALT), a = da.splice(Math.floor(P.hash(code + 'kisteA') * 4), 1)[0];
+  return kiste === 'kisteA' ? a : da[Math.floor(P.hash(code + 'kisteB') * 3)];
+}
+const widerstand = (stoff, code) => STOFFE[stoff].kiste ? INHALT[inhalt(stoff, code)] : STOFFE[stoff].r;
 const leitet = (stoff, code) => widerstand(stoff, code) !== null;
 
 const R_LAMPE = 15, U0 = 4.5, R_INNEN = 0.5, I_KURZ = 1.5, P_NORM = (U0 / (R_LAMPE + R_INNEN)) ** 2 * R_LAMPE;
@@ -98,7 +103,7 @@ const wechsel = { typ: 'wechsel', b: [[-0.8, 0.42, 0], [0.8, 0.42, -0.36], [0.8,
 const ORT = {
   batterie: { typ: 'batterie', x: 0, z: -3.0, b: [[-0.7, 0.42, 0.85], [0.7, 0.42, 0.85]], f: [-1.1, 1.1, -0.5, 1.2], vorn: true },
   schalter1: { typ: 'schalter', x: -4.1, z: -0.8, b: seite, f }, schalter2: { typ: 'schalter', x: 4.1, z: -0.8, b: seite, f },
-  probe: { typ: 'probe', x: -4.1, z: -0.8, b: seite, f }, wechsel1: { ...wechsel, x: -4.1, z: -0.8 }, wechsel2: { ...wechsel, x: 4.1, z: -0.8 },
+  probe: { typ: 'probe', x: -4.1, z: -0.8, b: [[-1.35, 0.42, 0], [1.35, 0.42, 0]], f: [-1.9, 1.9, -0.55, 0.55] }, wechsel1: { ...wechsel, x: -4.1, z: -0.8 }, wechsel2: { ...wechsel, x: 4.1, z: -0.8 },
   lampe1: { typ: 'lampe', x: -2.1, z: 2.1, b: seite, f }, lampe2: { typ: 'lampe', x: 2.1, z: 2.1, b: seite, f },
 };
 const sortiert = m => [...m].sort((x, y) => x - y);
@@ -111,6 +116,6 @@ function anordnung(id) {
   for (const [x, y] of teile.flatMap(t => TEILE[t].buchsen.map(n => p[n]))) { for (const d of [0, 20, -20, 45, -45, 70, -70]) { if (x + d > 12 && x + d < 608) xs.add(x + d); } for (const d of [0, 20, -20, 35, -35, 50, -50, 65]) if (y + d > 8 && y + d < 412) ys.add(y + d); }
   return K.mache({ TEILE, ORT, P2: p, SYMBOL, XS: sortiert(xs), YS: sortiert(ys), senkrecht: n => /^[swp]/.test(n) });
 }
-root.Stromkreis = { TEILE, STOFFE, AUFGABEN, ORT, loese, pruefe, tabelle, leitet, anordnung };
+root.Stromkreis = { TEILE, STOFFE, AUFGABEN, ORT, loese, pruefe, tabelle, leitet, inhalt, INHALT, anordnung };
 if (typeof module !== 'undefined') module.exports = root.Stromkreis;
 })(typeof window !== 'undefined' ? window : globalThis);

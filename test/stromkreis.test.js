@@ -26,7 +26,7 @@ test('Physik: Helligkeit und Knotenregel', () => {
 });
 test('Kabel: nie durch Geräte (3D) oder Symbole (Schaltplan)', () => {
   const sockel = (b, t) => [-b, b, 0, 0.38, -t, t];
-  const koerper = { batterie: [[-1.11, 1.11, 0, 1.6, -0.51, 0.31], [-1.1, 1.1, 0, 0.38, 0.3, 1.2]], lampe: [sockel(1.3, 0.55), [-0.42, 0.42, 0.38, 1.5, -0.42, 0.42]], schalter: [sockel(1.3, 0.55)], probe: [sockel(1.3, 0.55), [-0.65, 0.65, 0.38, 0.88, -0.25, 0.25]], wechsel: [sockel(1.3, 0.75)] };
+  const koerper = { batterie: [[-1.11, 1.11, 0, 1.6, -0.51, 0.31], [-1.1, 1.1, 0, 0.38, 0.3, 1.2]], lampe: [sockel(1.3, 0.55), [-0.42, 0.42, 0.38, 1.5, -0.42, 0.42]], schalter: [sockel(1.3, 0.55)], probe: [sockel(1.9, 0.55), [-1.0, 1.0, 0.38, 1.4, -0.35, 0.35]], wechsel: [sockel(1.3, 0.75)] };
   for (const id in S.AUFGABEN) {
     const A = S.anordnung(id), T = S.AUFGABEN[id].teile;
     for (const k of [...paare(id).map(p => [p]), M(id)]) {
@@ -34,4 +34,8 @@ test('Kabel: nie durch Geräte (3D) oder Symbole (Schaltplan)', () => {
       A.wege2d(T, k).forEach((w, i) => { for (let j = 1; j < w.length; j++) { assert.ok(w[j][0] === w[j - 1][0] || w[j][1] === w[j - 1][1], `${id}: ${k[i]} schräg`); for (const t of T) assert.ok(!schneidet(w[j - 1], w[j], A.SYMBOL[t]), `${id}: ${k[i]} durch ${t}`); } });
     }
   }
+});
+test('Kisten: Inhalt wechselt mit dem Startcode, alle vier kommen vor', () => {
+  const da = new Set(); for (let i = 0; i < 60; i++) for (const k of ['kisteA', 'kisteB']) { const n = S.inhalt(k, 'C' + i); da.add(n); assert.notEqual(S.inhalt('kisteA', 'C' + i), S.inhalt('kisteB', 'C' + i)); assert.equal(S.leitet(k, 'C' + i), S.INHALT[n] !== null); }
+  assert.equal(da.size, 4);
 });
