@@ -1,5 +1,6 @@
 const test = require('node:test'), assert = require('node:assert');
-const P = require('../src/core/physik.js'), K = require('../src/core/kabelweg.js');
+const P = require('../src/core/physik.js'), { kennlinie, schneidet } = require('../src/core/kabelweg.js');
+const K = { ...kennlinie(P.TEILE), schneidet };
 const alle = Object.keys(P.TEILE), grund = ['netz', 'ampere', 'volt', 'halter'];
 const paare = teile => { const b = teile.flatMap(t => P.TEILE[t].buchsen); return b.flatMap((x, i) => b.slice(i + 1).map(y => [x, y])); };
 // Echte Gehäuse aus szene.js: [x0, x1, y0, y1, z0, z1] relativ zum Gerät

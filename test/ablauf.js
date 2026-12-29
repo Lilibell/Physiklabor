@@ -9,7 +9,7 @@ const ok = (b, s) => { console.log((b ? 'ok   ' : 'FEHLER ') + s); if (!b) proce
     try { if ((await fetch('http://127.0.0.1:4173')).ok) break; } catch {}
     await new Promise(r => setTimeout(r, 100));
   }
-  const url = 'http://127.0.0.1:4173', br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const url = 'http://127.0.0.1:4173/#kennlinie', br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const kontext = await br.newContext({ viewport: { width: 1200, height: 850 }, acceptDownloads: true }), s = await kontext.newPage(), fehler = []; s.setDefaultTimeout(5000);
   s.on('pageerror', e => fehler.push(e.message)); s.on('console', m => m.type() === 'error' && !/favicon/.test(m.text() + m.location().url) && fehler.push(m.text()));
   const bild = async n => bilder && (await s.waitForTimeout(150), await s.screenshot({ path: path.join(bilder, n + '.png'), fullPage: true }));

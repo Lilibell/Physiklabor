@@ -1,5 +1,7 @@
-{
 'use strict';
+// Startet den Versuch im Gerüst aus menue.js. signal beendet ihn: danach reagiert nichts mehr.
+(window.STARTER ||= {}).kennlinie = ({ versuch, signal, stand }) => {
+const horche = (typ, f) => document.addEventListener(typ, f, { signal });
 const P = window.Physik, X = window.TEXTE, $ = i => document.getElementById(i);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const de = (z, n = 1) => z.toFixed(n).replace('.', ','), zahl = s => parseFloat(String(s).trim().replace(',', '.'));
@@ -54,10 +56,10 @@ const sichern = () => { try { localStorage.setItem(SPEICHER, JSON.stringify(S));
 const t = a => a[S.einfach ? 1 : 0];
 
 // ---------- Schaltplan ----------
-const P2 = window.Kabelweg.P2, wegspeicher = {};
+const WEG = window.Kabelweg.kennlinie(P.TEILE), P2 = WEG.P2, wegspeicher = {};
 function wege(z) { // nur neu rechnen, wenn sich Geräte oder Kabel ändern
   const k = JSON.stringify([z.teile, z.kabel]), art = z === S ? 'eigen' : 'vorlage';
-  if (wegspeicher[art]?.k !== k) wegspeicher[art] = { k, w: window.Kabelweg.wege2d(z.teile, z.kabel).map(w => 'M' + w.map(p => p.join(' ')).join('L')) };
+  if (wegspeicher[art]?.k !== k) wegspeicher[art] = { k, w: WEG.wege2d(z.teile, z.kabel).map(w => 'M' + w.map(p => p.join(' ')).join('L')) };
   return wegspeicher[art].w;
 }
 function plan(z, bedienbar) {
@@ -218,6 +220,7 @@ const alsText = () => [`U-I-Kennlinie, ${S.kuerzel || 'ohne Kürzel'}, Startcode
 
 // ---------- Darstellen ----------
 function zeigeGeraete() {
+  if (signal.aborted) return;
   const a = P.anzeige(S);
   szene?.zeige(S, a, wahl);
   if (!szene || ansicht === '2d') $('plan').innerHTML = plan(S, true);
@@ -225,6 +228,7 @@ function zeigeGeraete() {
   $('status').textContent = a.sicherung ? 'Die Sicherung hat ausgelöst: Kurzschluss! Prüfe deine Kabel.' : wahl ? `${BUCHSE[wahl]} gewählt. Tippe auf die zweite Buchse.` : !szene ? '3D ist auf diesem Gerät nicht verfügbar. Nutze den Schaltplan.' : ansicht === '3d' ? 'Ziehen dreht den Tisch. Tippen wählt eine Buchse.' : 'Wähle zwei Buchsen, um sie zu verbinden.';
 }
 function zeige() {
+  if (signal.aborted) return;
   const fokus = document.activeElement?.id, eU = $('eU')?.value, eI = $('eI')?.value;
   $('frage').textContent = t(X.frage); $('niveau').value = S.niveau; $('einfach').checked = S.einfach; $('digital').checked = S.digital;
   $('schritte').innerHTML = NAMEN.map((n, i) => `<li><button type="button" data-a="schritt" data-w="${i + 1}" id="s${i + 1}" ${S.schritt === i + 1 ? 'aria-current="step"' : ''}>${n}${fertig[i + 1]() ? ' ✓' : ''}</button></li>`).join('');
@@ -319,13 +323,13 @@ const TAT = {
   speichern() { speichern(); return false; },
   kopieren() { navigator.clipboard.writeText(alsText()).then(() => sage('nachweis', 'gut', 'Kopiert.'), () => sage('nachweis', 'fehler', 'Kopieren wurde blockiert. Markiere den Text von Hand.')).then(zeige); return false; },
 };
-document.addEventListener('click', e => {
+horche('click', e => {
   const b = e.target.closest('[data-a]'); if (b) { if (TAT[b.dataset.a](b.dataset.w) !== false) zeige(); return; }
   const s = e.target.closest('[data-buchse]'); if (s) return buchse(s.dataset.buchse);
   const g = e.target.closest('#gitter');
   if (g) { const r = g.getBoundingClientRect(), f = 570 / r.width; cursor = { U: Math.max(0, Math.min(13, ((e.clientX - r.left) * f - 62) / 37)), I: Math.max(0, Math.min(150, (380 - (e.clientY - r.top) * f) / 2.3)) }; setzePunkt(cursor.U, cursor.I); }
 });
-document.addEventListener('keydown', e => {
+horche('keydown', e => {
   const b = e.target.dataset?.buchse;
   if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); buchse(b); }
   if (e.target.id === 'gitter') {
@@ -335,7 +339,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Enter' && (e.target.id === 'eU' || e.target.id === 'eI')) { TAT.eintragen(); zeige(); $('eU').focus(); }
 });
-document.addEventListener('input', e => {
+horche('input', e => {
   const { id, value } = e.target;
   if (id === 'regler') { S.regler = +value; zeigeGeraete(); } else if (id === 'warum' || id === 'text') S[id] = value;
   else if (id === 'kuerzel') { S.kuerzel = value; $('nk').textContent = value || 'ohne Kürzel'; }
@@ -350,9 +354,9 @@ async function ladeStand(datei) {
   if (!d) sage('laden', 'fehler', t(X.meldung.ladefehler));
   else { S = d; foto = ''; wahl = null; if (S.schritt === 6) S.schritt = 5; meldung = {}; }
   zeige();
-  if (d) $('status').textContent = t(X.meldung.geladen);
+  if (d && !signal.aborted) $('status').textContent = t(X.meldung.geladen);
 }
-document.addEventListener('change', e => {
+horche('change', e => {
   const { id, name, value, checked } = e.target;
   if (id === 'laden') { if (e.target.files[0]) ladeStand(e.target.files[0]); return; }
   if (id === 'niveau') { S.niveau = +value; if (S.niveau < 3) S.teile = [...new Set([...S.teile, ...GRUND])]; else if (!S.kabel.length && !S.werte.R.length) S.teile = ['netz']; }
@@ -385,11 +389,12 @@ $('vorlesen').onclick = () => {
   const u = new SpeechSynthesisUtterance([$('panel').querySelector('h2').textContent, t(X['s' + S.schritt]), ...[...$('panel').querySelectorAll('.meldung,legend')].map(e => e.textContent)].join('. '));
   u.lang = 'de-DE'; u.rate = 0.9; speechSynthesis.speak(u);
 };
-szene = window.baueSzene($('c3d'), { teile: P.TEILE, beiBuchse: buchse });
+szene = window.baueSzene($('c3d'), { teile: P.TEILE, weg: WEG, beiBuchse: buchse });
 window.labor = { get S() { return S; }, get szene() { return szene; } }; // für Tests
 const start = d => { S = lies(d) || S; zeige(); if (S.schritt === 6 && szene) { foto = szene.bild(); zeige(); } };
-window.claude?.hot?.snapshot?.(() => S);
-window.claude?.hot?.ready ? window.claude.hot.ready(start) : start();
+start(stand);
 document.fonts?.ready.then(zeigeGeraete);
 window.claude?.use?.('downloads').then(d => { downloads = d; }, () => {});
-}
+signal.addEventListener('abort', () => { window.speechSynthesis?.cancel(); szene?.beende(); });
+return { get S() { return S; } };
+};

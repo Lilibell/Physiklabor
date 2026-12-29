@@ -1,6 +1,8 @@
-# Physiklabor – Prototyp U-I-Kennlinie (Klasse 9)
+# Physiklabor
 
-Vue 3/Vite-Web-App ohne Accounts und ohne fremde Dienste. Die App läuft vollständig im Browser.
+# Physiklabor
+
+Virtuelle Physikversuche für die Gemeinschaftsschule als Vue 3/Vite-Web-App. Die App läuft vollständig im Browser, ohne Accounts oder fremde Dienste.
 
 ```bash
 npm install
@@ -8,12 +10,21 @@ npm run dev
 npm run build
 ```
 
+| Klasse | Versuch | Adresse |
+|---|---|---|
+| 7 | Stromkreise: Leiter und Isolatoren, Reihe, Parallel | `#stromkreis` |
+| 7 | Zwei Schalter: UND, ODER, Wechselschaltung | `#schalter` |
+| 9 | U-I-Kennlinie | `#kennlinie` |
+
 | Ordner | Inhalt |
 |---|---|
-| `src/core/` | Schaltungsberechnung, Kabelwege, Texte und 3D-Szene |
-| `src/legacy/` | Bestehende Ablauflogik, bis sie schrittweise in Vue-Komponenten verschoben wird |
-| `src/assets/` | Styles und lokale Schriftdateien werden über Vite gebündelt |
+| `src/core/` | Versuchslogik, Berechnungen, Texte, Kabelwege und 3D-Szene |
+| `src/assets/` | Styles und lokale Schriftdateien |
 | `public/lib/` | three.js r128 (MIT) und Atkinson Hyperlegible |
 | `test/` | Physik-, Kabelweg- und Browsertests |
 
-Tests: `npm test`, `npm run test:e2e` und `node test/niveaus.js` (brauchen Playwright).
+Neue Versuche werden in `src/core/menue.js` in der Liste `VERSUCHE` eingetragen.
+
+## Tests
+
+`npm test` prüft Physik, Prüfregeln und Kabelwege. `npm run test:e2e` sowie die weiteren Node-Skripte in `test/` spielen die Versuche im Browser durch und benötigen Playwright.
