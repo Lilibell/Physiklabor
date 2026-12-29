@@ -1,24 +1,26 @@
-{
 'use strict';
+// Startet den Versuch im Gerüst aus menue.js. signal beendet ihn: danach reagiert nichts mehr.
+(window.STARTER ||= {}).stromkreis = ({ versuch, signal, stand }) => {
+const horche = (typ, f) => document.addEventListener(typ, f, { signal });
 const P = window.Physik, C = window.Stromkreis, X = window.TEXTE7, $ = i => document.getElementById(i);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const V = X.versuche[document.body.dataset.versuch], NAMEN = V.schritte.map(s => s.name), LETZTER = NAMEN.length;
+const V = X.versuche[versuch], NAMEN = V.schritte.map(s => s.name), LETZTER = NAMEN.length;
 const NIVEAU = { 1: 'Kreis (geführt)', 2: 'Dreieck (teilweise geführt)', 3: 'Quadrat (offen)' };
 const BUCHSE = { 'bat+': 'Batterie (+)', 'bat-': 'Batterie (–)', s1a: 'Schalter 1 links', s1b: 'Schalter 1 rechts', s2a: 'Schalter 2 links', s2b: 'Schalter 2 rechts', l1a: 'Lampe 1 links', l1b: 'Lampe 1 rechts', l2a: 'Lampe 2 links', l2b: 'Lampe 2 rechts', pa: 'Probenhalter links', pb: 'Probenhalter rechts', w1m: 'Wechselschalter 1 einzelne Buchse', w1a: 'Wechselschalter 1 Weg A', w1b: 'Wechselschalter 1 Weg B', w2m: 'Wechselschalter 2 einzelne Buchse', w2a: 'Wechselschalter 2 Weg A', w2b: 'Wechselschalter 2 Weg B' };
-const ALLE = V.aufgaben, SPEICHER = `physiklabor-${document.body.dataset.versuch}-1`, STELLUNG = [[0, 0], [1, 0], [0, 1], [1, 1]], TABELLEN = ['und', 'oder', 'wechsel'];
+const ALLE = V.aufgaben, SPEICHER = `physiklabor-${versuch}-1`, STELLUNG = [[0, 0], [1, 0], [0, 1], [1, 1]], TABELLEN = ['und', 'oder', 'wechsel'];
 const IDS = V.schritte.map(s => s.id), GRUPPEN = { sicher: ['sicher'], kreis: ['zeichen'], leiter: ['leiter'], lampen: ['lampen'], deuten: ['deuten'], wechsel: ['wechsel'], alltag: ['alltag'] }, MEINE = IDS.flatMap(i => GRUPPEN[i] || []);
 const aufgabenIn = n => V.schritte[n - 1].a;
 const WEG = Object.fromEntries(ALLE.map(a => [a, C.anordnung(a)]));
 
 const neuerCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHKLMNPRSTUVWXYZ23456789'[Math.floor(Math.random() * 30)]).join('');
 const neu = (niveau = 1, code = neuerCode()) => ({
-  versuch: document.body.dataset.versuch, code, niveau, einfach: false, schritt: 1, aktiv: 'einfach', text: '', kuerzel: '',
+  versuch: versuch, code, niveau, einfach: false, schritt: 1, aktiv: 'einfach', text: '', kuerzel: '',
   bau: Object.fromEntries(ALLE.map(a => [a, { kabel: [], ok: false, versuche: 0, fehler: [], hilfen: 0 }])),
   stoffe: {}, stoffFehler: 0, antwort: {}, gruppe: {}, tab: Object.fromEntries(TABELLEN.map(k => [k, ['', '', '', '']])), tabGeprueft: {},
 });
 // Gespeicherte oder geladene Stände können verändert sein: nur bekannte Felder in erwarteter Form übernehmen.
 function lies(d) {
-  if (!d || typeof d !== 'object' || d.versuch !== document.body.dataset.versuch || typeof d.code !== 'string') return null;
+  if (!d || typeof d !== 'object' || d.versuch !== versuch || typeof d.code !== 'string') return null;
   const g = v => Number.isFinite(+v) ? Math.max(0, Math.min(9999, Math.round(+v))) : 0, zw = (v, a, b) => Math.max(a, Math.min(b, g(v)));
   const s = (v, n) => typeof v === 'string' ? v.slice(0, n) : '', aus = (v, l) => l.includes(v) ? v : '', liste = v => Array.isArray(v) ? v.slice(0, 200) : [];
   const n = neu(zw(d.niveau, 1, 3), s(d.code, 8).toUpperCase() || neuerCode());
@@ -196,6 +198,7 @@ const alsText = () => [`${V.titel}, ${S.kuerzel || 'ohne Kürzel'}${V.mitCode ? 
 
 // ---------- Darstellen ----------
 function zeigeTisch() {
+  if (signal.aborted) return;
   const z = zustand(), e = C.loese(z);
   szene?.zeige(z, { ...e, stoff, vorrat: stoffliste(), offen: Object.fromEntries(stoffliste().map(k => [k, S.stoffe[k]?.offen])), inhalt: { kisteA: C.inhalt('kisteA', S.code), kisteB: C.inhalt('kisteB', S.code) } }, wahl);
   if (!szene || ansicht === '2d') $('plan').innerHTML = plan(S.aktiv, z.kabel, true, e);
@@ -214,6 +217,7 @@ function kasten() {
   return k.join('');
 }
 function zeige() {
+  if (signal.aborted) return;
   const fokus = document.activeElement?.id;
   $('frage').textContent = t(V.frage); $('niveau').value = S.niveau; $('einfach').checked = S.einfach;
   $('schritte').innerHTML = NAMEN.map((n, i) => `<li><button type="button" data-a="schritt" data-w="${i + 1}" id="s${i + 1}" ${S.schritt === i + 1 ? 'aria-current="step"' : ''}>${n}${fertig[IDS[i]]() ? ' ✓' : ''}</button></li>`).join('');
@@ -239,7 +243,7 @@ function waehleAufgabe(a) { S.aktiv = a; schalter = {}; entfernt = {}; stoff = n
 async function speichern() {
   const css = [...document.styleSheets].flatMap(s => { try { return [...s.cssRules].map(r => r.cssText).filter(r => !r.startsWith('@font-face')); } catch { return []; } }).join('\n');
   const html = `<!DOCTYPE html><html lang="de" data-theme="light"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Versuchsnachweis ${esc(S.kuerzel || S.code)}</title><style>${css}</style><body style="padding:16px"><div class="nachweis">${nachweis()}</div><script type="application/json" id="daten">${JSON.stringify(S).replace(/</g, '\\u003c')}<\/script></body></html>`;
-  const name = `${document.body.dataset.versuch}-${(S.kuerzel || S.code).replace(/[^\wäöüÄÖÜß-]+/g, '_')}.html`, blob = new Blob([html], { type: 'text/html' });
+  const name = `${versuch}-${(S.kuerzel || S.code).replace(/[^\wäöüÄÖÜß-]+/g, '_')}.html`, blob = new Blob([html], { type: 'text/html' });
   try {
     if (downloads) await downloads.save({ filename: name, data: blob });
     else if (window.claude?.use) throw 0;
@@ -252,7 +256,7 @@ async function ladeStand(datei) {
   let d = null;
   try { if (datei.size < 5e6) d = lies(JSON.parse(new DOMParser().parseFromString(await datei.text(), 'text/html').getElementById('daten').textContent)); } catch {}
   if (!d) sage('laden', 'fehler', t(X.meldung.ladefehler)); else { S = d; const a = S.aktiv; waehleAufgabe(a); }
-  zeige(); if (d) $('status').textContent = t(X.meldung.geladen);
+  zeige(); if (d && !signal.aborted) $('status').textContent = t(X.meldung.geladen);
 }
 const TAT = {
   schritt(w) { S.schritt = +w; waehleAufgabe(aufgabenIn(S.schritt)[0]); }, weiter() { TAT.schritt(Math.min(LETZTER, S.schritt + 1)); scrollTo({ top: 0 }); },
@@ -272,17 +276,17 @@ const TAT = {
   speichern() { speichern(); return false; },
   kopieren() { navigator.clipboard.writeText(alsText()).then(() => sage('nachweis', 'gut', 'Kopiert.'), () => sage('nachweis', 'fehler', 'Kopieren wurde blockiert. Markiere den Text von Hand.')).then(zeige); return false; },
 };
-document.addEventListener('click', e => {
+horche('click', e => {
   const b = e.target.closest('[data-a]'); if (b) { if (TAT[b.dataset.a](b.dataset.w) !== false) zeige(); return; }
   const s = e.target.closest('[data-buchse]'); if (s) buchse(s.dataset.buchse);
 });
-document.addEventListener('keydown', e => { const b = e.target.dataset?.buchse; if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); buchse(b); } });
-document.addEventListener('input', e => {
+horche('keydown', e => { const b = e.target.dataset?.buchse; if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); buchse(b); } });
+horche('input', e => {
   const { id, value } = e.target;
   if (id === 'text') S.text = value; else if (id === 'kuerzel') { S.kuerzel = value; $('nk').textContent = value || 'ohne Kürzel'; } else if (id === 'code') S.code = value.trim().toUpperCase() || S.code; else return;
   sichern();
 });
-document.addEventListener('change', e => {
+horche('change', e => {
   const { id, name, value, checked, type, files } = e.target;
   if (id === 'laden') { if (files[0]) ladeStand(files[0]); return; }
   if (id === 'niveau') S.niveau = +value; else if (id === 'einfach') S.einfach = checked;
@@ -312,8 +316,9 @@ $('vorlesen').onclick = () => {
 szene = window.baueSzene($('c3d'), { teile: C.TEILE, weg: { ORT: C.ORT, wege3d: WEG.einfach.wege3d }, beiBuchse: buchse, stoffe: IDS.includes('leiter') ? Object.keys(C.STOFFE) : [], stoffnamen: X.stoffe });
 window.labor = { get S() { return S; }, get szene() { return szene; }, get hell() { return C.loese(zustand()).hell; } }; // für Tests
 const start = d => { S = lies(d) || S; zeige(); };
-window.claude?.hot?.snapshot?.(() => S);
-window.claude?.hot?.ready ? window.claude.hot.ready(start) : start();
+start(stand);
 document.fonts?.ready.then(zeigeTisch);
 window.claude?.use?.('downloads').then(d => { downloads = d; }, () => {});
-}
+signal.addEventListener('abort', () => { window.speechSynthesis?.cancel(); szene?.beende(); });
+return { get S() { return S; } };
+};

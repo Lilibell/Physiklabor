@@ -190,8 +190,9 @@ window.baueSzene = function (canvas, { teile, weg: plan, beiBuchse, stoffe = [],
 
   let th = -0.25, ph = 0.95, rad = 14.5, geplant = false, breite = 0, hoehe = 0;
   const ziel = new T.Vector3(0, 0.3, 0);
+  let beendet = false;
   function male() {
-    geplant = false;
+    geplant = false; if (beendet) return;
     const f = Math.max(1, 1.45 / (kamera.aspect || 1)), r = rad * f;
     kamera.position.set(ziel.x + r * Math.sin(ph) * Math.sin(th), ziel.y + r * Math.cos(ph), ziel.z + r * Math.sin(ph) * Math.cos(th));
     kamera.lookAt(ziel); renderer.render(szene, kamera);
@@ -229,6 +230,8 @@ window.baueSzene = function (canvas, { teile, weg: plan, beiBuchse, stoffe = [],
 
   let kabelStand = '';
   return {
+    // Grafikspeicher freigeben: Browser erlauben nur wenige 3D-Ansichten gleichzeitig
+    beende() { beendet = true; groesse.disconnect(); szene.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) { m?.map?.dispose(); m?.dispose(); } }); renderer.dispose(); renderer.forceContextLoss(); },
     zoom, drehe,
     blick(art) {
       [th, ph, rad] = { schraeg: [-0.25, 0.95, 14.5], oben: [0, 0.08, 14.5], vorn: [0, 1.32, 13], probe: [-0.1, 0.95, 5] }[art];

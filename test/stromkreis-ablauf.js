@@ -8,7 +8,7 @@ const LOESUNG = { sicher: ['g1-nein', 'g2-ja', 'g3-nein'], zeichen: ['z1-batteri
 const kern = o => Object.fromEntries(Object.entries(o).map(([k, x]) => [k, [x.v || '', x.b || '', !!x.getestet, !!x.offen]]));
 const gleich = (a, b) => { const g = require('util').isDeepStrictEqual(kern(a), kern(b)); if (!g) console.log(JSON.stringify([kern(a), kern(b)])); return g; };
 async function lauf(br, basis, was, niveau) {
-  const url = `${basis}/${was}.html`, N = `${was} ${niveau}: `, touch = niveau === 2, code = 'EICHE' + niveau, opt = { viewport: touch ? { width: 390, height: 800 } : { width: 1200, height: 850 }, hasTouch: touch, isMobile: touch, acceptDownloads: true };
+  const url = `${basis}/index.html#${was}`, N = `${was} ${niveau}: `, touch = niveau === 2, code = 'EICHE' + niveau, opt = { viewport: touch ? { width: 390, height: 800 } : { width: 1200, height: 850 }, hasTouch: touch, isMobile: touch, acceptDownloads: true };
   let k = await br.newContext(opt), s = await k.newPage(); const fehler = [];
   const horch = () => { s.setDefaultTimeout(5000); s.on('pageerror', e => fehler.push(e.message)); }; horch();
   const S = () => s.evaluate(() => labor.S), text = () => s.textContent('#panel'), klick = q => touch ? s.tap(q) : s.click(q), hell = () => s.evaluate(() => labor.hell);
@@ -87,8 +87,7 @@ async function lauf(br, basis, was, niveau) {
 (async () => {
   const srv = http.createServer((q, r) => { const f = path.join(wurzel, q.url.split('?')[0]); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': typ[path.extname(f)] || 'text/plain' }); r.end(d); }); }).listen(0);
   const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), basis = 'http://localhost:' + srv.address().port;
-  const start = async () => { const s = await br.newPage(); await s.goto(basis + '/index.html'); await s.click('a[href="stromkreis.html"]'); await s.waitForSelector('#pf-sicher'); await s.goBack(); await s.click('a[href="kennlinie.html"]'); await s.waitForSelector('#vR-prop'); ok(true, 'Startseite führt zu beiden Versuchen'); };
   const laeufe = ['stromkreis', 'schalter'].filter(w => WAS === 'alle' || w === WAS).flatMap(w => [1, 2, 3].filter(n => +NIV === 0 || n === +NIV).map(n => () => lauf(br, basis, w, n)));
-  for (const x of await Promise.allSettled([start(), ...laeufe.map(f => f())])) if (x.status === 'rejected') ok(false, String(x.reason.stack).slice(0, 900));
+  for (const x of await Promise.allSettled(laeufe.map(f => f()))) if (x.status === 'rejected') ok(false, String(x.reason.stack).slice(0, 900));
   await br.close(); srv.close();
 })();

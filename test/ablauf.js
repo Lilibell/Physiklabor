@@ -5,7 +5,7 @@ const typ = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css'
 const ok = (b, s) => { console.log((b ? 'ok   ' : 'FEHLER ') + s); if (!b) process.exitCode = 1; };
 (async () => {
   const srv = http.createServer((q, r) => { const f = path.join(wurzel, q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': typ[path.extname(f)] || 'text/plain' }); r.end(d); }); }).listen(0);
-  const url = 'http://localhost:' + srv.address().port + '/kennlinie.html', br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const url = 'http://localhost:' + srv.address().port + '/index.html#kennlinie', br = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const kontext = await br.newContext({ viewport: { width: 1200, height: 850 }, acceptDownloads: true }), s = await kontext.newPage(), fehler = []; s.setDefaultTimeout(5000);
   s.on('pageerror', e => fehler.push(e.message)); s.on('console', m => m.type() === 'error' && !/favicon/.test(m.text() + m.location().url) && fehler.push(m.text()));
   const bild = async n => bilder && (await s.waitForTimeout(150), await s.screenshot({ path: path.join(bilder, n + '.png'), fullPage: true }));
